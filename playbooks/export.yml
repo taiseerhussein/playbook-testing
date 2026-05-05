@@ -1,0 +1,23 @@
+# export-selected.yml
+- hosts: localhost
+  gather_facts: false
+  collections:
+    - ansible.controller
+  vars_files:
+    - 
+  vars:
+    controller_host: https://<controller_url>
+    controller_oauthtoken: "<PAT>"    # use a Personal Access Token
+    validate_certs: false             # set true if your cert chain is trusted
+  tasks:
+    - name: Export JTs, Projects, Credentials
+      ansible.controller.export:
+        job_templates: 'all'          # or ["JT A","JT B"]
+        projects: 'all'               # or ["Proj A","Proj B"]
+        credentials: 'all'            # or a list of names
+      register: out
+
+    - name: Save to YAML
+      copy:
+        content: "{{ out.assets | to_nice_yaml }}"
+        dest: aap-export.yml
