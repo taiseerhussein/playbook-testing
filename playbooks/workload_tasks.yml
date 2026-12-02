@@ -1,0 +1,64 @@
+---
+- name: Collect system information from EC2
+  ansible.builtin.command:
+    cmd: "{{ item }}"
+  loop:
+    - uptime
+    - free -m
+    - df -h
+    - uname -a
+    - cat /proc/loadavg
+  register: system_information
+  changed_when: false
+
+- name: Generate CPU workload on EC2
+  ansible.builtin.shell: |
+    python3 - <<'PY'
+    import hashlib
+    import multiprocessing
+    import time
+
+    def burn_cpu():
+        end = time.monotonic() + {{ cpu_duration | int }}
+        while time.monotonic() < end:
+            hashlib.sha256(b"Ansible workload" * 1024).digest()
+
+    workers = [
+        multiprocessing.Process(target=burn_cpu)
+        for _ in range({{ cpu_workers | int }})
+    ]
+
+    for worker in workers:
+        worker.start()
+
+    for worker in workers:
+        worker.join()
+
+    print("Remote CPU workload completed")
+    PY
+  changed_when: false
+
+- name: Generate CPU workload inside execution environment
+  ansible.builtin.shell: |
+    python3 - <<'PY'
+    import hashlib
+    import time
+
+    end = time.monotonic() + {{ cpu_duration | int }}
+
+    while time.monotonic() < end:
+        hashlib.sha256(b"AAP execution workload" * 1024).digest()
+
+    print("Execution environment workload completed")
+    PY
+  delegate_to: localhost
+  changed_when: false
+
+- name: Generate automation controller job events
+  ansible.builtin.debug:
+    msg:
+      iteration: "{{ workload_iteration }}"
+      event: "{{ item }}"
+      host: "{{ inventory_hostname }}"
+      status: "Workload simulation in progress"
+  loop: "{{ range(1, events_per_iteration | int + 1) | list }}"
