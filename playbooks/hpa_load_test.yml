@@ -1,31 +1,38 @@
 ---
 - name: AAP HPA workload simulation
-  hosts: all
-  gather_facts: true
-  become: false
-
-  vars:
-    workload_iterations: 120
-    cpu_duration: 10
-    cpu_workers: 1
-    events_per_iteration: 50
+  hosts: localhost
+  connection: local
+  gather_facts: false
 
   tasks:
-    - name: Display workload information
+    - name: Validate survey inputs
+      ansible.builtin.assert:
+        that:
+          - iterations | int > 0
+          - delay_seconds | float >= 0
+          - message_size | int > 0
+        fail_msg: "Invalid workload parameters."
+
+    - name: Display workload configuration
       ansible.builtin.debug:
         msg:
-          - "Target: {{ inventory_hostname }}"
-          - "Iterations: {{ workload_iterations }}"
-          - "CPU workers: {{ cpu_workers }}"
+          - "Iterations: {{ iterations }}"
+          - "Delay: {{ delay_seconds }} seconds"
+          - "Message size: {{ message_size }} characters"
+          - "Estimated duration: {{ (iterations | int * delay_seconds | float / 60) | round(2) }} minutes"
 
-    - name: Execute continuous automation workload
-      ansible.builtin.include_tasks:
-        file: workload_tasks.yml
-      loop: "{{ range(1, workload_iterations | int + 1) | list }}"
-      loop_control:
-        loop_var: workload_iteration
-        label: "Iteration {{ workload_iteration }}"
-
-    - name: Workload completed
+    - name: Simulate continuous automation workload
       ansible.builtin.debug:
-        msg: "HPA workload simulation completed successfully"
+        msg:
+          iteration: "{{ item }}"
+          total: "{{ iterations }}"
+          status: "Processing automation workload"
+          data: "{{ 'X' * (message_size | int) }}"
+      loop: "{{ range(1, iterations | int + 1) | list }}"
+      loop_control:
+        pause: "{{ delay_seconds | float }}"
+        label: "Iteration {{ item }}"
+
+    - name: Display completion message
+      ansible.builtin.debug:
+        msg: "Workload simulation completed successfully."
