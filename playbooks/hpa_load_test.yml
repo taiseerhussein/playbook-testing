@@ -26,8 +26,6 @@
         msg:
           iteration: "{{ item }}"
           total: "{{ iterations }}"
-          status: "Processing automation workload"
-          data: "{{ 'X' * (message_size | int) }}"
       loop: "{{ range(1, iterations | int + 1) | list }}"
       loop_control:
         pause: "{{ delay_seconds | float }}"
